@@ -187,7 +187,7 @@ pub(crate) fn cards() -> bool {
 /// - `<= 12 GiB` (8–12 GB cards, whose WDDM budget is below 12 GiB): 16 MiB,
 ///   and 18% of the budget between 512 and 2048 MiB. At 512 an RTX 4070
 ///   SUPER (budget 11,229 MB) kept 592 MB of copies on the card and 5.7 GB in
-///   the PC's memory, which its shaders read over the bus: the opening
+///   the PC's memory, which its shaders read over the bus: the first scene
 ///   cutscene's six heaviest compute passes took 42, 32, 27, 22, 19 and 19 ms
 ///   and the card was 97% busy at 3 fps; at 2048 (1,979 MB on the card) the
 ///   three heaviest took 0.19, 0.25 and 0.41 ms, all of the title's commands
@@ -777,7 +777,7 @@ pub(crate) fn stale_pages(most: usize, say: &mut dyn FnMut(&Shadow, usize, usize
 /// buffer of exactly one of these lengths, the first 128 bytes of title memory and of the copy's CPU side, as
 /// words and as floats, whenever either changed since the last look. Written to follow two small buffers the
 /// title's CPU code and its shaders share (capture opt13, 2026-11-29): the table of 384 light colours and
-/// strengths (0x1800 bytes) that scales what emissive surfaces show, whose entry for the phone's display held
+/// strengths (0x1800 bytes) that scales what emissive surfaces show, whose entry for a small in-world screen held
 /// 0.55 where sunlit entries hold thousands, and the 32 bytes the exposure pass stores from a pixel shader.
 #[cfg(feature = "diagnostics")]
 pub(crate) fn watched_lengths() -> Vec<String> {
@@ -1883,7 +1883,7 @@ static HOT_US: AtomicU64 = AtomicU64::new(u64::MAX);
 ///
 /// Measured in the title with `1` (the helpers woken at each submission's
 /// start, back asleep soon after; RTX 4090, Ryzen 9 7950X3D, DLSS Quality,
-/// the walking route through the first boat mission at the 30 fps cap): the
+/// the walking route through a water scene at the 30 fps cap): the
 /// longest frame walking went from 525 to 145 ms, 29.1 to 29.3 fps. Longer
 /// values keep cores spinning: in `wide_tests::pass_overhead` 2000 (with the
 /// submitting thread also waiting awake at the join) cut a pass's cost
@@ -1962,7 +1962,7 @@ fn spin(there: impl Fn() -> bool) {
 
 /// How many threads are kept for [`wide`]: three eighths of the logical processors, 2 to 8
 /// (`VICTORY_WIDE_THREADS=<n>`, 1 to 32, in its place). A quarter of them, 2 to 6, until
-/// 2026-11-27: on 16 logical processors 4 threads; with 8, the opening's cutscenes had 13
+/// 2026-11-27: on 16 logical processors 4 threads; with 8, the first cutscenes had 13
 /// seconds of 256 at 40 ms a frame or more in place of 28, and the stretch in which a scene
 /// streams in 38.9 ms a frame in place of 41.6 (runs v5q, v6q; gameplay not measured, the
 /// title's own threads want processors there, hence 6 of 16).

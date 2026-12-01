@@ -592,7 +592,7 @@ impl Layout {
     /// MSAA; they need the GPU's pipe and bank configuration (Series X and
     /// S differ). Titles use them for render targets and depth, which the
     /// host renders; add them when a title copies into or out of one, as
-    /// the ocean's CPU code reads its height map.
+    /// the title's CPU code reads a water height map.
     pub fn addressable(&self) -> bool {
         self.desc.swizzle == Swizzle::LINEAR || !self.pattern[0].is_empty() || self.render_xor.is_some()
     }

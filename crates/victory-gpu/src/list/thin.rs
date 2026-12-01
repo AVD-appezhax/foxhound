@@ -66,7 +66,7 @@ pub(crate) fn on() -> bool {
 /// Translated later and several lists at a time, a list recorded after the
 /// bake's (and submitted after it) could take a slot first: the bake then
 /// sampled a texture whose upload had not run, blocks of coloured noise baked
-/// into clothes for the whole scene (the opening of a new game: run
+/// into clothes for the whole scene (the start of a new game: run
 /// intro-s-fino against intro-s-grosso). A frame has a handful of bake draws.
 fn in_order() -> u8 {
     static ON: OnceLock<u8> = OnceLock::new();

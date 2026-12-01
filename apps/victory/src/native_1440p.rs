@@ -1,5 +1,5 @@
-//! A 2560x1440 SDR display for the supported Series X retail image (the game,
-//! the supported build): the title presents at 3840x2160 on Series X, its scene drawn at
+//! A 2560x1440 SDR display for the supported Series X retail image (the
+//! supported build): the title presents at 3840x2160 on Series X, its scene drawn at
 //! 2560x1440 and scaled up by its own temporal pass. With 1440p asked for
 //! (`VICTORY_NATIVE_1440P=1`, or `VICTORY_RENDER_1080P=1` for a 1920x1080
 //! scene scaled to 1440p), the image's SDR display mode, the scanout
@@ -29,8 +29,10 @@ pub(super) const HEIGHT: u32 = 1440;
 const SDR_MODE: u32 = 0x0615_c100;
 const STOCK_SDR_MODE: &str = "abfb5438d8153b6a0b8d08f33f4f0066e5383925b55aacc5f669131f3f51d4cf";
 const SCANOUT_RESERVATION: u32 = 0x0247_ad4a;
+const STOCK_SCANOUT_RESERVATION: &str = "092b2fd9854a87744a1283c450072b33fcee8713120f25e33a760e6e3c0a262c";
 const TEMPORAL_SCALE: u32 = 0x028f_1e7e;
 const UI_VIEWPORT_LOAD: u32 = 0x0580_48d4;
+const STOCK_UI_VIEWPORT_LOAD: &str = "977fec47bc1ce1900aa670cbd98438e24f179b3aa5fb248d5f553a1801e26fd1";
 
 /// Patches `image` for a 2560x1440 output; the scene is drawn at 2560x1440,
 /// or at 1920x1080 with `render_1080p`. Returns the scene's size.
@@ -61,7 +63,7 @@ pub(super) fn prepare(image: &mut PreparedImage, render_1080p: bool) -> Result<(
     let pool_size =
         u32::try_from((texture.size.next_multiple_of(64 * 1024) * 2).next_multiple_of(2 << 20))?;
     let reservation = field::<5>(image, SCANOUT_RESERVATION)?;
-    ensure!(*reservation == [0xb9, 0, 0, 0, 4], "unexpected Series X scanout reservation");
+    ensure!(same(&reservation[..], STOCK_SCANOUT_RESERVATION), "unexpected Series X scanout reservation");
     reservation[1..].copy_from_slice(&pool_size.to_le_bytes());
 
     let scale = field::<4>(image, TEMPORAL_SCALE)?;
@@ -73,24 +75,19 @@ pub(super) fn prepare(image: &mut PreparedImage, render_1080p: bool) -> Result<(
     // own that loads the legacy UI size (3840x2160) even when a 1440p UI
     // surface was made: it reads the selected SDR mode instead.
     let viewport = field::<8>(image, UI_VIEWPORT_LOAD)?;
-    ensure!(
-        *viewport == [0xc5, 0xfb, 0x10, 0x0d, 0x10, 0xf0, 0x13, 0x05],
-        "unexpected Settings viewport size load"
-    );
+    ensure!(same(&viewport[..], STOCK_UI_VIEWPORT_LOAD), "unexpected Settings viewport size load");
     let displacement = (SDR_MODE as i32) - (UI_VIEWPORT_LOAD as i32 + 8);
     viewport[4..].copy_from_slice(&displacement.to_le_bytes());
     Ok((render_width, render_height))
 }
 
-/// The title's renderer selection: `mov eax, 6; cmovne eax, ecx` (the
-/// title's own temporal pass, or on Series S with the upscaler there the
-/// FidelityFX path, 7).
+/// The title's renderer selection: renderer 6 (the title's own temporal
+/// pass), or on Series S with the upscaler there the FidelityFX path, 7.
 const RENDERER_SELECTION: u32 = 0x007e_9421;
 const STOCK_RENDERER_SELECTION: &str = "f0633abf37df17124108b1e37be64645bd4b2412b0524c2f89334f22bd948464";
 /// The FidelityFX path's render size: the console check's result (Series S)
-/// is noted as the FidelityFX quality mode and picks the scaled branch
-/// (`movzx eax, al; mov [r14+0x90], eax; test al, al; jne`), whose scale
-/// multiplies the output size.
+/// is noted as the FidelityFX quality mode and picks the scaled branch,
+/// whose scale multiplies the output size.
 const UPSCALER_SIZING: u32 = 0x028e_f69a;
 const STOCK_UPSCALER_SIZING: &str = "2ae2ac102d12ca003cb218413ef018e4dba68fc2003654a30c1743e13a820ffd";
 /// The native branch's load of 1.0, and the scaled branch's of the scale.

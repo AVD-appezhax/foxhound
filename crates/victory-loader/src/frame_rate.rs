@@ -2,7 +2,7 @@
 //! rate the game asks for is a setting of its own, and two
 //! places in its code are changed at load to read another.
 //!
-//! What the title does (title.exe the supported build, image offsets):
+//! What the title does (the supported build's executable, image offsets):
 //!
 //! - Its graphics settings hold a frame rate (+0x210 of the settings object,
 //!   30 on Series X). Two functions that apply the settings, +0x1e0fb30 and
@@ -101,34 +101,34 @@ pub struct Site {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
-    /// `mov eax, [reg+210h]` before the frame time is made of it: becomes
+    /// The setting's load before the frame time is made of it: becomes
     /// `mov eax, rate ; nop` (6 bytes).
     Load,
     /// +0x2241fd0, the rate the timers' shortest step is made of (`1 /
-    /// rate`, +0x6849844): `cmp dword [rax+210h], 0` becomes `mov eax, rate
-    /// ; jmp` to its `vcvtsi2ss` (7 bytes). Left as it was, the timers step at
+    /// rate`, +0x6849844): its check of the setting becomes `mov eax, rate
+    /// ; jmp` to the conversion (7 bytes). Left as it was, the timers step at
     /// least 1/30 s however short the frame: at 60 frames a second the game
     /// ran at twice its speed (run fps-1, menus). For no limit, 1000.
     SimRate,
 }
 
-/// The three reads (title.exe the supported build, image offsets).
+/// The three reads (the supported build's executable, image offsets).
 pub const SITES: [Site; 3] = [
-    // +0x1e0fb30: mov eax, [rdi+210h] ... mov [+0x98f84ac], eax
+    // In +0x1e0fb30: the setting's load and store of the frame time.
     Site {
         at: 0x1e0fc62,
         kind: Kind::Load,
         len: 56,
         hash: "cd1788fdbef9991dd4f69d96f68c438bd9b739b149e532c4839db140f95ad6e7",
     },
-    // +0x22434a0: mov eax, [rsi+210h] ... mov [+0x98f84ac], eax
+    // In +0x22434a0: the same load and store.
     Site {
         at: 0x224359a,
         kind: Kind::Load,
         len: 58,
         hash: "dbf806417dd47b8d671825844b93516843e04d5c43cc3bc157cd473d9b905e50",
     },
-    // +0x2241fd0: cmp dword [rax+210h], 0 ; je ; call ; mov eax, [rax+210h] ; vcvtsi2ss xmm0, xmm0, rax
+    // In +0x2241fd0: the read of the rate the timers' shortest step is made of.
     Site {
         at: 0x2241fdb,
         kind: Kind::SimRate,

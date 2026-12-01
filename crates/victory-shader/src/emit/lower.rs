@@ -1055,7 +1055,7 @@ pub(super) struct LdsOrder {
     /// (`crate::structure::structure_wide_host`, or lane by lane): one that makes fewer rounds
     /// stands at the barrier behind the loop while the others stand at the one inside it, the
     /// host lets them all go on, and the first reads what the others have not written yet.
-    /// Seen in `CS_SortRayTiles` (the cloud pass, 256 threads, the game, build the supported build; captures
+    /// Seen in `CS_SortRayTiles` (the cloud pass, 256 threads, the supported build; captures
     /// cloud3 and cloud4, RTX 4070 SUPER): its counting and its scattering loop take 15
     /// entries a thread, the last threads none; the host waves of those read the bins' counts
     /// while the others still counted, the places they worked out overlapped, and of the 1,068
@@ -5503,7 +5503,7 @@ impl<'a> Lower<'a> {
     /// first thread has left (its pixel is not water, say) starts from what the group before
     /// it left in LDS, which on the console is the neighbouring tile's sane values and on a
     /// PC card is anything. Seen in `water_shading:CS_TransmissionVolumetrics_Tiled`
-    /// (the game, build the supported build, capture water3, RTX 4070 SUPER): it keeps the tile's least and
+    /// (the supported build, capture water3, RTX 4070 SUPER): it keeps the tile's least and
     /// greatest depth in LDS, set to "none yet" by thread (0,0) after the lanes off the water
     /// have left; of 124 tiles whose first pixel was not water 71 wrote nothing (dark slabs
     /// on the water along the horizon and beside rocks, plants and hulls), of 3,250 others
@@ -13408,7 +13408,7 @@ impl<'a> Lower<'a> {
         // (PS_Textured_Eight, 2026-11-24, run 12).
         // shortcut: a pixel loop past 128 iterations, a vertex or mesh loop
         // past 256 or a compute loop past 4,096 is cut short. (They were
-        // 1,024, 4,096 and 65,536: the opening cutscene then lost the card
+        // 1,024, 4,096 and 65,536: a cutscene then lost the card
         // 14-25 frames in, in a minimap or shadow mesh draw; with every
         // loop cut at 64 it ran 90 frames. Raise them again once shaders
         // stop reading data that is not there yet.)

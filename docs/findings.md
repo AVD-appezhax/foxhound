@@ -7,8 +7,8 @@ under about 5 % as nothing. What a switch does is in the comment where it is rea
 
 ## Where a frame goes
 
-Median of whole runs, same part of the prologue: 280 ms, then 124, 103, 75, now 46-65.
-On the water (first boat mission) 46-53 ms.
+Median of whole runs, same part of the first scene: 280 ms, then 124, 103, 75, now 46-65.
+In a water scene 46-53 ms.
 
 The title needs 33 ms. Of a 55 ms frame on the water:
 
@@ -47,11 +47,11 @@ in that order of size:
 
 ## Faults found, and what they were
 
-- **Boats sank, the sea plane went under.** The ocean's height and displacement maps are
+- **Floating objects sank.** The water's height and displacement maps are
   textures that compute passes write and the title's physics sample on the CPU. They were
   never brought back to title memory. Fixed by Geckomacabre's read-back as merged in
   fxceless/victory-fork f5c03f3b; on by default here (`VICTORY_TEXTURE_BACK=0`: off).
-  With it the boat stays up through a whole run; without it sank in every one.
+  With it they stay up through a whole run; without it sank in every one.
 - **A device loss about every 16 minutes**: a page fault inside a texture made in the same
   tenth of a second. A slot showed it before its upload had run.
   `VICTORY_SHOW_AFTER=1`; none in the sessions since (likely fixed, not proven).
@@ -113,7 +113,7 @@ each commit naming its source. In short:
 # What was learned on the RTX 4070 SUPER (2026-11-28)
 
 One PC: Ryzen 7 7800X3D, 32 GB, RTX 4070 SUPER 12 GB, Series X profile, 1440p, DLSS Quality. Short launches
-from one save (80 s, measured in the opening's cutscenes), timelines of 60 frames 55 s and 70 s after the start,
+from one save (80 s, measured in the first cutscenes), timelines of 60 frames 55 s and 70 s after the start,
 a stack profile of 12 s in a heavy cutscene, and one played session of 20 minutes.
 
 ## Where a frame goes now

@@ -13,7 +13,7 @@
 //!   the reverse order (compiled again), 0.6 s in the reverse order again.
 //! - The title started to its menu from a folder whose pipelines `victory
 //!   warm` had all made: 15 pipelines a second with 12 processors busy for
-//!   13 s, on the first start and on every later one; the opening then ran
+//!   13 s, on the first start and on every later one; the first scene then ran
 //!   at 3 to 9 frames a second for 30 s with up to 900 draws dropped
 //!   (launcher run rel3, 2026-11-27). The driver's cache grew by 46 MB with
 //!   every such start. A folder used for two days of runs held 6.0 GB of

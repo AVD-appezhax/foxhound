@@ -1672,7 +1672,7 @@ pub(crate) fn title_fills(this: This) -> bool {
 /// changed as the title drew that page again.
 ///
 /// The size keeps this to tables. Of the 39 such textures nothing else had
-/// made after 4,200 frames at a beach, 33 were under 1 MiB (1.9 MiB
+/// made after 4,200 frames in one place, 33 were under 1 MiB (1.9 MiB
 /// together, the page table among them); the other six took 91 MiB.
 #[cfg(windows)]
 fn made_with_view(desc: &ResourceDesc, most: u64) -> bool {
@@ -2887,7 +2887,7 @@ pub(crate) fn made_copy(this: This) -> Option<std::sync::Arc<HostTexture>> {
 /// for them, go into the PC's memory, which the card reads over the bus
 /// (`VICTORY_TEXTURES_IN_PC=0`: they wait for room, as before). Run
 /// pre5-test4 (Series S, a budget of 6 GB): with the card at its line, the
-/// faces and some surfaces of the opening stayed black while 2,700 textures
+/// faces and some surfaces of the first scene stayed black while 2,700 textures
 /// waited; read from the PC's memory they are slower to sample, not black.
 /// Only while the PC's memory shared with the card is under three quarters
 /// of the system's budget for it ([`pc_room`]).
@@ -3600,7 +3600,7 @@ pub(crate) fn texture_kind(this: This) -> Option<(u64, u32, u32)> {
 /// Texture `this`'s console layout (one plane), where it lies in title
 /// memory and the bytes that layout takes, for `crate::texback`; `None` for
 /// a buffer or a texture with planes. An `R32_FLOAT` texture at a 64 KiB
-/// boundary in `SW_64KB_R_X` (the ocean's height map) is addressed with the
+/// boundary in `SW_64KB_R_X` (a water height map) is addressed with the
 /// console's pipes and packers
 /// ([`victory_formats::texture::Layout::configure_render_xor`]).
 #[cfg(windows)]
@@ -4118,7 +4118,7 @@ mod tests {
 
     #[test]
     #[cfg(windows)]
-    fn the_ocean_height_map_layout_is_addressed_at_a_64_kib_boundary() {
+    fn the_water_height_map_layout_is_addressed_at_a_64_kib_boundary() {
         // SW_4KB_S always; SW_64KB_R_X only at a 64 KiB boundary; SW_64KB_S_X
         // not (no XOR mode but that one has addresses yet).
         for (swizzle, bias, addressable) in [(0x105, 0, true), (0x11b, 0, true),

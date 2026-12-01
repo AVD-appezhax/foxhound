@@ -601,7 +601,7 @@ impl Drop for State {
 impl State {
     /// The list's submission has run (submissions are waited for): the
     /// dynamic slots its tables were made in are given back, not kept
-    /// until the title resets the list. A frame of the opening cutscene
+    /// until the title resets the list. A frame of a cutscene
     /// asks for 12,500 tables; held until the resets they ran the 131,072
     /// slots out, and up to 4,900 draws a frame went without their tables.
     /// shortcut: a list the title runs a second time without a reset then
@@ -627,7 +627,7 @@ impl State {
 
 /// An experiment on the title's scissor rectangles (`VICTORY_SCISSOR_TEST=full`):
 /// they are all widened to the whole target. The title's room at
-/// the start of the prologue lost its walls in five runs of seven, and in
+/// the start of the first scene lost its walls in five runs of seven, and in
 /// those runs the player's body and the world outside were cut by one
 /// rectangle around the window (run 85, frame 2046): one run with this on
 /// says whether the walls are drawn and cut away by such a rectangle, or
@@ -1341,7 +1341,7 @@ fn heap_buffer_pass(heap: &crate::descriptor::Heap, host: &crate::descriptor::ho
     // one by one cost 14 GB a frame in run 11, before they were
     // remembered): streamed geometry then drew from stale buffers, and
     // the garbage ended runs (the card stopped answering 14-90 frames
-    // into the opening cutscene; with every frame it ran on). The pass
+    // into the first cutscene; with every frame it ran on). The pass
     // costs some 30 ms a frame this way.
     static EVERY: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
     let every = *EVERY.get_or_init(|| {
@@ -3290,7 +3290,7 @@ impl State {
         Self::card_accounting(heap, host, frame, room);
         // The frames in about four seconds, between 16 and 256: how long a
         // slot with nothing to upload waits at most for its next look. In
-        // frames alone it was 120: four minutes at the opening cutscene's
+        // frames alone it was 120: four minutes at a cutscene's
         // half a frame per second, while the title streams by the clock.
         // (About a second before the runtime told of the memory it maps:
         // the looks are now only for what that does not tell.)
@@ -3965,10 +3965,10 @@ impl State {
         // are of transparent surfaces (glass, foam, wakes on water) and the
         // depth read is the opaque one behind them; outdoors on water that is
         // the bottom, the reflected direction is wrong and the estimate dark
-        // (play session 2026-11-27: dark patches on the water around a boat).
+        // (play session 2026-11-27: dark patches on the water around an object).
         // On again by default (2026-11-27): those dark patches were water tiles the tile
         // list had dropped (`VICTORY_LOOPS_WAVE`), not this; without it glass in a dark room
-        // mirrors the bright sky (run fix2, spectacles 75 s into the opening). `=0`: off.
+        // mirrors the bright sky (run fix2, spectacles 75 s into the first scene). `=0`: off.
         let alpha_too = !std::env::var("VICTORY_AMBIENT_SPECULAR_ALPHA").is_ok_and(|v| v.trim() == "0");
         if role == Role::Miss
             && !(layer == crate::ambient::MISS_OPAQUE || (alpha_too && layer == crate::ambient::MISS_ALPHA))
@@ -4118,7 +4118,7 @@ impl State {
                 })
             })
             .or_else(|| {
-                // In the opening's cutscenes the miss program's own places hold no depth of
+                // In the first cutscenes the miss program's own places hold no depth of
                 // the picture (its usual place a 1x1 texture; run loops1: no stand-in for 80 s,
                 // reflections of the bright sky in dark rooms and on eyes). The picture's
                 // depth is still in the frame's table, at a place this program does not read
@@ -6223,7 +6223,7 @@ static PASS_FRAME_NANOS: AtomicU64 = AtomicU64::new(0);
 /// over 50 ms (3,000 uploads a second, every one through a staging buffer
 /// made for it and detiled whole), 0.6-0.9 s in calm ones. With 8 ms (RTX
 /// 4090, Ryzen 9 7950X3D, DLSS Quality, no frame cap, the walking route
-/// through the first boat mission) the mean went from 39.4 to 47.0 fps.
+/// through a water scene) the mean went from 39.4 to 47.0 fps.
 /// What changes for the picture: a texture picked by index may show a frame
 /// or more later in such a burst (its slot shows what it showed until then,
 /// `VICTORY_SHOW_NEW_LATER`).

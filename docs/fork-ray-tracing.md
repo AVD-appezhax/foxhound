@@ -76,7 +76,7 @@ shaders and emulates the one instruction.
   bottom level's address in 256-byte units.
 - The static world's structures are shipped **packed ("dehydrated")** and
   unpacked in place, once, by DecompressHeader, Box32/Box16Rehydration and
-  LeafRehydration when they have been streamed in (3,000 in the opening).
+  LeafRehydration when they have been streamed in (3,000 in the first scene).
 - Dynamic ones are built, their compacted size read back by the title from a
   small buffer, and copied to a place of that size.
 

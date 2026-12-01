@@ -8,7 +8,7 @@
 //! console wave is two host waves, and that hand-over across them went wrong for some
 //! waves: two tiles in one slot, a tile in none. Seen in capture-4 (RTX 4070 SUPER): 28 of
 //! the plain list's 3,334 entries were repeats, and the tiles left out (those that also
-//! hold a boat, a person, a shore) kept no light: the dark rectangles on the water.
+//! hold a floating object, a person, a shore) kept no light: the dark rectangles on the water.
 //!
 //! Here each lane reserves its own slot with an atomic add of one: right at any wave
 //! size; only the order within a list changes, which the tiled programs do not depend on.
@@ -38,7 +38,7 @@ pub(super) fn on() -> bool {
 /// `_Tiled_LocalLights` (`6f225b641c5b0708`), which lights those tiles, does not end on a host
 /// of 32-lane waves: its lanes loop until the translation's round limit stops the program,
 /// so the tiles keep no light at all (capture-4, RTX 4070 SUPER: 35 of 49, the dark block
-/// beside a lit boat) and the one dispatch costs 8.5 ms of the card. In the plain list
+/// beside a lit object) and the one dispatch costs 8.5 ms of the card. In the plain list
 /// `_Tiled` lights them as any other water tile, without the local lights' share (their
 /// glow in the water's volume). Replayed: the block gone from the frame's scene colour, the
 /// frame 55.6 -> 45.9 ms on the card.

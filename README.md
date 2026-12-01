@@ -1,6 +1,6 @@
 # foxhound
 
-A fork of [VIctory](https://github.com/Marvisak/VIctory), a compatibility layer that runs an Xbox Series title
+A fork of an open-source compatibility layer (see *Credits*) that runs an Xbox Series title
 natively on Windows from files **you** supply. foxhound is tuned for **NVIDIA RTX** GPUs: DLSS Super Resolution and
 DLSS Frame Generation in place of the title's own upscaling, the Series X profile at a native 2560x1440, and fewer
 stalls at scene cuts.
@@ -87,27 +87,27 @@ copy's folder or .exe>` (see *Run*).
 
 ## Where it stands
 
-Tested on one PC: Windows 11, Ryzen 7 7800X3D, 32 GB RAM, **RTX 4070 SUPER 12 GB**, NVMe SSD; the Xbox Series
-build **the supported build** of the title, Series X profile, 2560x1440 output, DLSS Quality, no Frame Generation. The
-numbers are one scripted run through the launcher from the menu through the first boat ride and 20 minutes of
+Tested on one PC: Windows 11, Ryzen 7 7800X3D, 32 GB RAM, **RTX 4070 SUPER 12 GB**, NVMe SSD; the supported Xbox
+Series build of the title, Series X profile, 2560x1440 output, DLSS Quality, no Frame Generation. The
+numbers are one scripted run through the launcher from the menu through the first scenes and 20 minutes of
 driving (26 minutes in all), the window's frame time read once a second, with every pipeline compiled before
 the run (a second start, not a first). 30 fps (33.3 ms) is the title's own limit.
 
 | | Measured (2026-11-28) |
 |---|---|
 | 20 minutes of driving | median 33.3 ms, mean 34.4 ms; 97 of 1,175 seconds at 40 ms or more, the worst 50 ms (before this release, minutes 18 to 24: 47 to 51 ms) |
-| Opening cutscenes | median 33.4 ms, mean 36.4 ms; 47 of 256 seconds at 40 ms or more |
-| First 40 s of the opening | mean 36.8 ms (pre.1: 171 ms, objects missing, on every start) |
+| First cutscenes | median 33.4 ms, mean 36.4 ms; 47 of 256 seconds at 40 ms or more |
+| First 40 s of a new game | mean 36.8 ms (pre.1: 171 ms, objects missing, on every start) |
 | Start of a scene | its first seconds at 40-55 ms while it streams in; the first scene's first second up to 0.4 s a frame |
-| Heavier scenes past the boat ride | one played session: four minutes at 16 to 21 fps with 8,000 draws a frame (before this release) |
+| Heavier scenes later on | one played session: four minutes at 16 to 21 fps with 8,000 draws a frame (before this release) |
 | Memory | flat for 25 minutes: 27 GB committed (keep the page file on), 14 to 21 GB of RAM in use, 11.7 GB of VRAM on the 12 GB card. Before this release: 25 GB growing to 34 GB in 20 minutes |
 
 These are pre.3's. pre.4 was measured in shorter runs only (9 minutes through the launcher, three 7-minute
-diagnostics runs): opening cutscenes 36.0 ms mean (pre.3: 36.3), the first minute of driving 38.7 ms (40.2),
+diagnostics runs): first cutscenes 36.0 ms mean (pre.3: 36.3), the first minute of driving 38.7 ms (40.2),
 committed memory about 0.8 GB lower at the same point, no difference in the pictures. pre.5 was tested in
 short runs (6 to 10 minutes): no change in frame time on the Series X profile; on the Series S profile with a 6 GB
-limit, DLSS Quality and Frame Generation, median 27.9 fps with dips to 16 to 22 in the heaviest opening shots.
-v0.8 (the release after 0.2.0-pre.5) was tested in 80-second runs from the same point of the opening (Series X, DLSS Quality), with a new line
+limit, DLSS Quality and Frame Generation, median 27.9 fps with dips to 16 to 22 in the heaviest early shots.
+v0.8 (the release after 0.2.0-pre.5) was tested in 80-second runs from the same early point (Series X, DLSS Quality), with a new line
 that logs every frame's time: before the first scene cut every frame at 33.3 ms (p95 under 34 ms); from the cut on,
 150 of 2,487 frames over 50 ms and 18 over 100 ms, the cut itself one frame of 3.3 s. Frame time over the whole
 run matched pre.5's within the runs' scatter.
@@ -131,7 +131,7 @@ What is known to be wrong:
   shaders. They are off (`VICTORY_BVH_BUILDER=1` turns them on: about 3 fps and a broken picture today). An
   estimate stands in for indirect light and for reflections on opaque surfaces and glass: rooms are lit,
   reflections are blurry, dark places can be too dark (launcher: "Dark areas"). **Water reflects the sky only**,
-  not boats, islands or the underside of a bridge.
+  not the objects on or above it.
 - **First run:** every scene compiles its pipelines the first time it is shown on your PC: for about a minute the
   picture runs at a few frames a second and objects, faces among them, are missing. Once per scene. After an
   update of foxhound or of the graphics driver, or from a new folder, the driver compiles them all again on the
@@ -142,19 +142,19 @@ What is known to be wrong:
   at night (both may have been the memory leak fixed below; tell us if they still show); objects that show or
   vanish for an instant; pixelated faces in some cutscenes; black patches on water around floating objects
   (first public build).
-- **Phone screens are black or very dark** where the title shows a video on them in bright scenes (the first is
-  in the opening; players report phones working in other scenes). Traced in a captured frame: the screen's draw
-  samples the right picture, and the brightness the title itself gives it (video x the material's 1.0 x the
-  object's 2.0) reaches the lighting unchanged, but it is about 70 times weaker than the light around it in that
-  sunlit room, so the glass's reflection covers it. Which input differs from the console is not found yet.
+- **Small in-world screens are black or very dark** where the title shows a video on them in bright scenes
+  (players report them working in other scenes). Traced in a captured frame: the screen's draw samples the right
+  picture, and the brightness the title itself gives it (video x the material's 1.0 x the object's 2.0) reaches
+  the lighting unchanged, but it is about 70 times weaker than the light around it in that bright place, so the
+  glass's reflection covers it. Which input differs from the console is not found yet.
 - **Left out:** the heat-haze / in-scattering pass (it smears blocks of pixels, also on water) and the decal
   heap's defragmentation (5.6 ms of GPU a frame). `VICTORY_LEAVE_OUT` names them.
 - **Frame rate:** see above. The launcher's 40 and 60 fps settings tell the title to run faster; the layer does
   not reach them. DLSS Frame Generation shows twice the frames the title renders.
-- **Reported in play past the first boat ride:** water's surface texture too soft; flicker at the draw distance;
+- **Reported in play past the first scenes:** water's surface texture too soft; flicker at the draw distance;
   objects that load only when near (with under 3 GB of RAM free the layer throttles its texture prefetch: close
   other programs).
-- Nothing past the first boat ride is tested by us. Frame-generation tools that work on the window from outside
+- Nothing past the first scenes is tested by us. Frame-generation tools that work on the window from outside
   (Lossless Scaling) see uneven frame times and look unstable.
 
 New in v0.8.2:
@@ -162,7 +162,7 @@ New in v0.8.2:
 - **Heavy lighting runs much faster on NVIDIA cards.** Four kinds of the console's float instructions (max, min,
   median of three, and its "0 times anything is 0" multiply) are now written as the card's own instructions where
   they give the console's results to the bit (checked on the card, underflows and NaNs included). In replays of
-  a night city frame the title's GPU work took 8 to 10 ms less (the volumetric light pass 5.0 to 1.2 ms, the
+  a night frame the title's GPU work took 8 to 10 ms less (the volumetric light pass 5.0 to 1.2 ms, the
   tiled lighting 4.1 to 0.2 ms) when the card was near its memory limit, as 8 and 12 GB cards are.
   `VICTORY_HOST_FLOAT=0` turns it off.
 - **Less GPU time for our own change checks:** the card compares changed memory in one pass per resource instead
@@ -176,7 +176,7 @@ New in v0.8.2:
   AMD FSR 3 frame generation also with FidelityFX SDK 2.3.0's DLLs (PR #77, by kc01-8); Sony pads over raw HID and
   Windows kept awake while playing (PR #59); Windows 10 through a D3D12 runtime folder (PR #26); Wine/Proton keeps
   pipelines between starts (PR #66); DLSS works when the NVIDIA app overrides its mode (issue #10).
-- **The ocean's height map** is read back for the title's CPU on both consoles' layouts (PR #71, DoubleGhosty's
+- **A water height map** is read back for the title's CPU on both consoles' layouts (PR #71, DoubleGhosty's
   code via kibagami-nc).
 - Shaders are translated once more on the first start of v0.8.2 (several minutes; once).
 
@@ -196,10 +196,10 @@ Fixed since the first public build:
 - **Pipeline names hashed with fewer copies** (PR #22, by Jineggegg); libraries on disk still load.
 - **Less work per frame on the submitting and refresh threads** (PR #36, by Dilim0n): textures kept in the
   PC's memory come from a pool of 16 MiB blocks, upload buffers are reused, large copies to the card use AVX2
-  streaming stores, and the refresh and descriptor paths take fewer locks and allocations. In the opening on
+  streaming stores, and the refresh and descriptor paths take fewer locks and allocations. In the first scene on
   the test PC: median frame time 33.5 against 36.8 ms, frames over 50 ms 87 against 102 in 80 s.
 
-- **TV, phone-call and in-world radio sound was silent, reverb dry** (issue #24): the title sends that sound
+- **Some in-world speaker sound was silent, reverb dry** (issue #24): the title sends that sound
   through the console's audio DSP, whose convolution streams gave zeros. Mono 1024-frame convolutions are
   computed now (port of Yve's work in [VIctory-NVIDIA](https://github.com/trustno1-coder/VIctory-NVIDIA) `eca45ac`;
   `VICTORY_DSP_CONVOLVE=0` turns it off, `VICTORY_DSP_GAIN` sets the level, 2 by default). Stereo and 512-frame
@@ -254,7 +254,7 @@ Fixed since the first public build:
 
 - **8 GB cards: black faces and black or missing textures** (issues #5, #15, #19): the launcher's "Auto" texture
   loading took detail levels on demand under 11 GB; on a full card those stayed blurry or missing (a test with a
-  6 GB limit: 19,600 textures waiting, the opening's models missing). Auto now loads every level. And a texture
+  6 GB limit: 19,600 textures waiting, the first scene's models missing). Auto now loads every level. And a texture
   the card has no room for is made in the PC's memory, which the card reads over the bus, instead of staying
   black until room comes (`VICTORY_TEXTURES_IN_PC=0`: as before). In the same test the faces kept their colour
   and the frame rate matched the run without it (median 27.9 fps, Series S profile, DLSS Quality and Frame
@@ -293,10 +293,10 @@ Fixed since the first public build:
   light estimate took violet leftovers of the title's probes for light; they are dropped now (Ahyildiz's fix,
   after Belobug). Green again in the shots tested here; tell us where it still shows.
 - **The stand-still at the first 3D frame** is shorter: the 3,600 small buffers it asks for are made ahead.
-- Dark rectangles on water beside boats, people and islands; dark slabs along the horizon and where rocks,
-  plants or hulls meet the water; single dark tiles that flickered along the horizon (three faults in how
+- Dark rectangles on water beside objects and people; dark slabs along the horizon and where rocks,
+  plants or objects meet the water; single dark tiles that flickered along the horizon (three faults in how
   64-lane compute programs are run on NVIDIA's 32-lane waves).
-- Bright sky-coloured reflections in the opening's dark rooms, also on glass and spectacles.
+- Bright sky-coloured reflections in dark rooms, also on glass and spectacles.
 - Shader stutter after "building the shaders": the launcher prepares them itself, with the run's own switches.
 - **Magenta or violet casts** on surfaces lit mostly by the screen probes (papers on a wall, irises): the probes' ray activation pass was left out, so the probes kept stale values. It runs
   now (`VICTORY_ACTIVATE_RAYS`); found and measured by a tester (issue #2).
@@ -304,7 +304,7 @@ Fixed since the first public build:
   (see "What you need").
 - **"The title ended before its window appeared (code 1)"** with a changed executable (an FPS patch): the
   launcher now shows why, and names the unchanged copy beside it (`.bak`) when there is one (issue #6).
-- **Slow scene starts on every run** (3 to 9 fps for the first 30 s of the opening, objects missing), also after
+- **Slow scene starts on every run** (3 to 9 fps for the first 30 s of a new game, objects missing), also after
   the loading screen had compiled everything: the driver stores a compiled pipeline under the order in which the
   process made its static samplers, and that order differed from run to run, so the driver compiled the same
   pipelines again each time. The samplers are now made in one fixed order in every process
@@ -317,7 +317,7 @@ Fixed since the first public build:
 
 **Is ray tracing on or off?** Off. The title does its ray tracing (indirect light, reflections, lamp shadows) in
 its own compute shaders, which this layer cannot run fast enough yet. An estimate stands in for indirect light and
-for reflections on opaque surfaces and glass. Water reflects the sky only; it does not mirror boats or islands yet.
+for reflections on opaque surfaces and glass. Water reflects the sky only; it does not mirror objects yet.
 
 **Is DLSS on?** With Streamline set up, DLSS Super Resolution (Balanced by default) replaces the title's own upscaler by
 default; the launcher has the other modes (Balanced and Performance take load off the card: fewer slow seconds
@@ -349,7 +349,7 @@ fast cores and a large cache matters more than the GPU. Reports from the first p
 | RTX 4070 Ti | Ryzen 7 9800X3D | 48 GB | "nice frames", playable |
 | RTX 4070 SUPER | Ryzen 7 7800X3D | 32 GB | 30 fps (this is the PC it is tuned on) |
 | RTX 4070 SUPER | Ryzen 7 5800X3D | 32 GB DDR4 | about 30 fps, frequent stutter |
-| RTX 4070 SUPER | Core i5-12600KF | 32 GB DDR4 | 10-15 fps in the prologue, 30 in the opening |
+| RTX 4070 SUPER | Core i5-12600KF | 32 GB DDR4 | 10-15 fps in the first scene, 30 later |
 | RTX 4090 | not given | 64 GB | below 30 half of the time, some stutter |
 | RTX 3080 12 GB | Ryzen 7 5700X | 32 GB DDR4 | about 15 fps |
 | RTX 2080 SUPER | Ryzen 5 2600 | not given | about 12 fps |
@@ -402,7 +402,7 @@ linked, and requests for them are closed without an answer.
 - An NVIDIA GeForce RTX GPU with a recent driver for DLSS (RTX 40 or later for Frame Generation, with
   hardware-accelerated GPU scheduling on). Any Direct3D 12 GPU with shader model 6.6 and mesh shaders runs the
   layer without DLSS.
-- **Your own dump** of the title's Xbox Series build the supported build (the folder with `title.exe`).
+- **Your own copy** of the title's supported Xbox Series build (its folder).
   Other builds may start, but the image patches (1440p output, FidelityFX path, frame rate) check every byte
   they change and leave a differing build alone.
 - [Rust](https://rustup.rs) (the toolchain is pinned in `rust-toolchain.toml`; rustup fetches it), and the
@@ -424,11 +424,11 @@ The diagnostics build (frame timelines, captures, GPU timing) is optional:
 ## Set up
 
 1. **Point it at your copy.** Copy `victory.example.toml` to `victory.toml` (git-ignored) and set `game_dir` to
-   your dump's folder. Keep your files **outside** this repository; the tools refuse otherwise.
+   your copy's folder. Keep your files **outside** this repository; the tools refuse otherwise.
 
    ```toml
    [paths]
-   game_dir = 'D:\Games\MyDump'
+   game_dir = 'D:\Games\MyCopy'
    ```
 
 2. **DLSS (optional, recommended on RTX).** Download the Streamline SDK release from
@@ -453,7 +453,7 @@ saved settings; `--game <folder>` sets the game folder. The script below does th
 development:
 
 ```powershell
-.\scripts\play-foxhound.ps1 -Exe 'D:\Games\MyDump\title.exe'
+.\scripts\play-foxhound.ps1 -Exe 'D:\Games\MyCopy'
 ```
 
 | Option | What |
@@ -499,7 +499,7 @@ Every `VICTORY_...` switch is described in a comment where the code reads it. Th
 | `VICTORY_LOOPS_WAVE` | `1` (in the code) | compute programs that depend on the GPU's waves keep each wave together through their loops (`2`: every compute program, `0`: off); fixes water tiles dropped on NVIDIA |
 | `VICTORY_LDS_FIRST_INIT` | on (in the code) | a thread group's first thread always sets up its shared memory (`0`: only if its lane runs, as the console); fixes dark water tiles at edges |
 | `VICTORY_DSTORAGE_PRIORITY`, `VICTORY_DSTORAGE_WORKERS` | `-1`, all processors (in the code) | the threads that unpack streamed assets run below normal priority, so the frame's threads get the processors first (`0`: normal, as before) |
-| `VICTORY_PLACED_READS` | off | experimental: a fill of constants that reads what a buffer copy earlier in the same submission wrote is done on the card out of that copy's source, instead of waiting about 30 ms for the card. It takes 9 to 14 ms off every frame of the opening's boat cutscene (slow seconds 61 to 28 of 256), but in two of four runs one character's skin was drawn as coloured noise and dark blocks showed on water around boats. A guard for the cause found is in; it is not tested enough to be on |
+| `VICTORY_PLACED_READS` | off | experimental: a fill of constants that reads what a buffer copy earlier in the same submission wrote is done on the card out of that copy's source, instead of waiting about 30 ms for the card. It takes 9 to 14 ms off every frame of an early cutscene (slow seconds 61 to 28 of 256), but in two of four runs one character's skin was drawn as coloured noise and dark blocks showed on water around objects. A guard for the cause found is in; it is not tested enough to be on |
 | `VICTORY_BUFFERS_AHEAD` | 4096 (in the code) | buffers of 64 KiB made by a background thread before the title asks for thousands of them in one frame (`0`: each made when asked for) |
 | `VICTORY_VRAM_BUDGET_MB` | launcher: "VRAM limit" | the most video memory the layer plans with (not given: what Windows reports) |
 | `VICTORY_LDS_BOUNDS` | on (in the code) | compute programs' reads outside their shared memory give 0 and writes are dropped, as on the console (`0`: as before) |
@@ -524,7 +524,7 @@ Every `VICTORY_...` switch is described in a comment where the code reads it. Th
 | `VICTORY_TEXTURES_BACK` | on (in the code) | textures made in the PC's memory are made in the card's again once it has room (`0`: they stay) |
 | `VICTORY_ALLOCATOR` | mimalloc (in the code) | the allocator of the layer's own code (`system`: the Windows heap, as before); the title's and the driver's memory are not touched |
 | `VICTORY_ROOM_REAL` | on (in the code) | no room for new textures while the card's memory in use is within 256 MB of its budget, whatever lies free inside texture blocks (`0`: as before) |
-| `VICTORY_DSP_CONVOLVE`, `VICTORY_DSP_GAIN` | on, `2` | the audio DSP's mono convolutions (TVs, phone calls, reverb); `0` turns them off, the gain sets their level |
+| `VICTORY_DSP_CONVOLVE`, `VICTORY_DSP_GAIN` | on, `2` | the audio DSP's mono convolutions (in-world speakers, reverb); `0` turns them off, the gain sets their level |
 | `VICTORY_SPLIT_SUBMIT` | off | `N`: a submission goes to the card as one call per N runs instead of one call; against device losses near a full card on AMD RDNA2 (PR #30, by Ingenioeren, after Belobug) |
 | `VICTORY_RESIDENCY_LIMITED` | RAM test | `1`: the memory budgets of a PC with 32 GB or less, whatever the RAM (`0`: never); against device losses as the world streams in on AMD RDNA2 (PR #31, by Ingenioeren, after Belobug) |
 | `VICTORY_FSR_RESET` | off | `1`: the title's own FidelityFX upscaling runs with its history reset every frame, against trails behind moving people on that path (PR #32, by Ingenioeren) |
@@ -551,8 +551,8 @@ Every `VICTORY_...` switch is described in a comment where the code reads it. Th
 
 ## Contributing
 
-Issues and pull requests are welcome. Never attach or commit anything from the game: files, dumps, shader dumps
-or extracted data. Describe faults technically. `cargo xtask policy` (also the pre-commit hook in `.githooks/`)
+Issues and pull requests are welcome. Never attach or commit anything from the game: files, shader dumps or
+extracted data. Describe faults technically. `cargo xtask policy` (also the pre-commit hook in `.githooks/`)
 checks the asset policy.
 
 ## Credits
@@ -600,7 +600,7 @@ put DLLs there that you trust, and say so when you report a crash.
   hashes and short names the layer looks for in your copy at run time.
 - foxhound is a compatibility layer: it reads the files of **your own, legally obtained copy**, translates its
   graphics commands and shaders on your PC while it runs, and keeps the translations in a cache folder on your PC.
-  Nothing it makes from your copy is uploaded or shared, and the title's own crash uploads are blocked.
+  Nothing it makes from your copy is uploaded or shared; neither program goes online.
 - It is meant only for a copy of the title that you own and may run. It contains no game files, keys or
   decryption, and no tools or instructions to obtain, decrypt or extract a copy. Requests for game files, or posts
   that link to them, are deleted.
