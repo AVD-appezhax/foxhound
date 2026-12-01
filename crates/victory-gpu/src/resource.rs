@@ -2491,6 +2491,7 @@ pub(crate) fn let_go_idle() {
         }
     }
     back_to_card(&all, memory);
+    let_go_given_up_targets(&all);
     SWEPT_US[0].fetch_add(1, Relaxed);
     SWEPT_US[1].fetch_add(began.elapsed().as_micros() as u64, Relaxed);
     SWEPT_US[2].fetch_max(began.elapsed().as_micros() as u64, Relaxed);
@@ -2502,6 +2503,76 @@ pub(crate) fn let_go_idle() {
                 first.unwrap_or(0)
             )
         });
+    }
+}
+
+/// Host copies of targets let go by [`let_go_given_up_targets`] since the
+/// start, and their bytes.
+#[cfg(windows)]
+pub(crate) static TARGETS_LET_GO: [std::sync::atomic::AtomicU64; 2] = [const { std::sync::atomic::AtomicU64::new(0) }; 2];
+
+/// Lets go the host copies of textures the host renders to or writes
+/// (targets, depth, unordered access) that the title placed in its own
+/// memory and has given that memory up: its first page is not mapped any
+/// more. On the console the texture is gone with its memory; here the host
+/// copy stayed on the card for the rest of the session, as the sweep above
+/// takes only textures the title fills (render-target copies grew by 880 MB
+/// in 23 minutes on a 12 GB card and put it over its budget; run 197:
+/// 2,319 to 3,075 MB in 150 s). A copy goes only when nothing has used it
+/// for 30 s and 60 frames and no list not yet reset and no descriptor slot
+/// holds it, so no shader can read it; the next use makes it again (its
+/// texels are undefined then, as the console's newly mapped memory is).
+/// Textures with a twin are left alone. Looks at most every 2 s.
+/// `VICTORY_TARGETS_GIVEN_UP=0`: they stay, as before.
+#[cfg(windows)]
+fn let_go_given_up_targets(all: &std::collections::BTreeSet<usize>) {
+    use std::sync::atomic::Ordering::Relaxed;
+    const IDLE_MS: u64 = 30_000;
+    const IDLE_FRAMES: u64 = 60;
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if !*ON.get_or_init(|| std::env::var("VICTORY_TARGETS_GIVEN_UP").map_or(true, |v| v.trim() != "0")) {
+        return;
+    }
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let now = crate::host::coarse_ms();
+    if now < NEXT.load(Relaxed) {
+        return;
+    }
+    NEXT.store(now + 2_000, Relaxed);
+    for &at in all.iter() {
+        // SAFETY: as in `let_go_idle`: a texture leaves the table before it
+        // is freed, under the lock the caller holds.
+        let r = unsafe { &*(at as *const Resource) };
+        let used = r.host.used.load(Relaxed);
+        if used == 0
+            || fills(&r.desc)
+            || !r.host.placed.load(Relaxed)
+            || !crate::host::long_ago(used, IDLE_MS, IDLE_FRAMES)
+            || crate::texture::committed(r.data().cast_const(), 1)
+        {
+            continue;
+        }
+        let gone = {
+            let mut made = r.host.made.lock().unwrap_or_else(|e| e.into_inner());
+            let idle = made.as_ref().is_some_and(|(host, twin)| {
+                twin.is_none()
+                    && crate::host::long_ago(r.host.used.load(Relaxed), IDLE_MS, IDLE_FRAMES)
+                    && std::sync::Arc::strong_count(host) == 1
+                    && crate::host::references(&host.texture) == 1
+            });
+            if idle {
+                r.host.used.store(0, Relaxed);
+                made.take()
+            } else {
+                None
+            }
+        };
+        if let Some((host, _)) = gone {
+            r.host.gone.store(true, Relaxed);
+            TARGETS_LET_GO[0].fetch_add(1, Relaxed);
+            TARGETS_LET_GO[1].fetch_add(host.bytes, Relaxed);
+            crate::host::retire(host);
+        }
     }
 }
 
@@ -2631,8 +2702,8 @@ pub(crate) static SWEPT_US: [std::sync::atomic::AtomicU64; 3] = [const { std::sy
 /// the placed ones. Render-target copies grew from 2,319 MB at the world's
 /// first frame to 3,075 MB 150 s later in run 197 and never shrank, while
 /// 26,517 copies of filled textures were let go to stay under the card's
-/// line.
-#[cfg(all(windows, feature = "diagnostics"))]
+/// line. In release builds too, for the card's memory line (once a minute).
+#[cfg(windows)]
 pub(crate) fn targets_census() -> [u64; 12] {
     use std::sync::atomic::Ordering::Relaxed;
     let mut c = [0u64; 12];

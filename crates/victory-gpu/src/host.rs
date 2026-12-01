@@ -11371,6 +11371,13 @@ impl Meter {
                     crate::pipeline::made(),
                     mb(used.saturating_sub(ours))
                 );
+                let t = crate::resource::targets_census();
+                let let_go = crate::resource::TARGETS_LET_GO.each_ref().map(|n| n.load(Ordering::Relaxed));
+                tracing::info!(
+                    "copies the host renders to or writes: {} ({} MB), placed {} ({} MB); title memory unmapped {} ({} MB);                      idle 30 s and held by nothing {} ({} MB); both {} ({} MB); filled copies the host copied into {} ({} MB);                      let go as given up since the start {} ({} MB) (VICTORY_TARGETS_GIVEN_UP)",
+                    t[0], mb(t[1]), t[10], mb(t[11]), t[2], mb(t[3]), t[4], mb(t[5]), t[6], mb(t[7]), t[8], mb(t[9]),
+                    let_go[0], mb(let_go[1])
+                );
             }
         }
         if self.caption.is_none() {
