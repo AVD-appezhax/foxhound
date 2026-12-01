@@ -2751,6 +2751,41 @@ pub(crate) fn targets_census() -> [u64; 12] {
     c
 }
 
+/// For the card's memory line: the copies the host renders to or writes,
+/// grouped by shape (width, height, layers, levels, format, flags), the
+/// biggest groups first: (shape, count, bytes, of them idle 30 s). Render
+/// target copies grew by some 700 MB in play on a 12 GB card while none
+/// was idle and unheld, and nothing said what they were.
+#[cfg(windows)]
+pub(crate) fn targets_by_shape(most: usize) -> Vec<([u32; 6], u64, u64, u64)> {
+    use std::sync::atomic::Ordering::Relaxed;
+    let mut groups: std::collections::HashMap<[u32; 6], (u64, u64, u64)> = std::collections::HashMap::new();
+    let all = textures();
+    for &at in all.iter() {
+        // SAFETY: as in `let_go_idle`.
+        let r = unsafe { &*(at as *const Resource) };
+        if fills(&r.desc) {
+            continue;
+        }
+        let made = r.host.made.lock().unwrap_or_else(|e| e.into_inner());
+        let Some((host, twin)) = made.as_ref() else {
+            continue;
+        };
+        let d = &r.desc;
+        let shape = [d.width as u32, d.height, u32::from(d.depth_or_array_size), u32::from(d.mip_levels), d.format, d.flags];
+        let g = groups.entry(shape).or_default();
+        g.0 += 1;
+        g.1 += host.bytes + twin.as_ref().map_or(0, |t| t.colour.bytes);
+        if crate::host::long_ago(r.host.used.load(Relaxed), 30_000, 60) {
+            g.2 += 1;
+        }
+    }
+    let mut groups: Vec<_> = groups.into_iter().map(|(k, (n, b, idle))| (k, n, b, idle)).collect();
+    groups.sort_unstable_by(|a, b| b.2.cmp(&a.2).then(a.0.cmp(&b.0)));
+    groups.truncate(most);
+    groups
+}
+
 /// For the memory line: title textures with a host copy the host renders
 /// to or writes and those copies' bytes (twins included); title textures
 /// without a host copy and the bytes of title memory they are; host copies

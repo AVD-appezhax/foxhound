@@ -11388,6 +11388,13 @@ impl Meter {
                     t[0], mb(t[1]), t[10], mb(t[11]), t[2], mb(t[3]), t[4], mb(t[5]), t[6], mb(t[7]), t[8], mb(t[9]),
                     let_go[0], mb(let_go[1])
                 );
+                let shapes: Vec<String> = crate::resource::targets_by_shape(8)
+                    .iter()
+                    .map(|([w, h, layers, levels, format, flags], n, bytes, idle)| {
+                        format!("{w}x{h}x{layers} levels {levels} format {format} flags {flags:#x}: {n} ({} MB, {idle} idle 30 s)", mb(*bytes))
+                    })
+                    .collect();
+                tracing::info!("copies the host renders to or writes, biggest kinds: {}", shapes.join("; "));
             }
         }
         if self.caption.is_none() {
