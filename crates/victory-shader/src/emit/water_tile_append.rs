@@ -1,6 +1,6 @@
 //! Lower the wave-wide allocation of two transmission tile lists on wave32.
 //!
-//! `water_shading:CS_TransmissionVolumetrics_GenerateTiles` (the supported build) puts each 8x8
+//! the water's tile-list program (the supported build) puts each 8x8
 //! tile with water in one of two lists (plain, and with local lights) for the tiled light
 //! programs after it. It reserves the list slots for the whole console wave at once: the
 //! first lane adds the wave's count to the list's counter and every lane takes its slot
@@ -35,7 +35,7 @@ pub(super) fn on() -> bool {
 /// Whether the tiles with local lights go to the plain list (`VICTORY_WATER_LOCAL_PLAIN=0`:
 /// to their own list, as built).
 ///
-/// `_Tiled_LocalLights` (`6f225b641c5b0708`), which lights those tiles, does not end on a host
+/// The program with local lights (`6f225b641c5b0708`), which lights those tiles, does not end on a host
 /// of 32-lane waves: its lanes loop until the translation's round limit stops the program,
 /// so the tiles keep no light at all (capture-4, RTX 4070 SUPER: 35 of 49, the dark block
 /// beside a lit object) and the one dispatch costs 8.5 ms of the card. In the plain list

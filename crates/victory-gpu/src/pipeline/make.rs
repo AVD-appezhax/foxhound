@@ -51,16 +51,19 @@ pub(crate) struct Pending {
     left_out: Option<&'static str>,
 }
 
-fn named(shaders: &[Arc<Shader>], name: &[u8]) -> bool {
-    shaders
-        .iter()
-        .any(|s| s.stage == "compute" && s.container.windows(name.len()).any(|w| w == name))
+fn named(shaders: &[Arc<Shader>], name: crate::ambient::Name) -> bool {
+    shaders.iter().any(|s| s.stage == "compute" && crate::ambient::holds(&s.container, name))
 }
+
+/// The ray-tracing hit resolve and the screen probes' ray activation, by name
+/// length and FNV-1a hash ([`crate::ambient::Name`]).
+const RT_RESOLVE: crate::ambient::Name = crate::ambient::Name { len: 20, fnv: 0x6854_1240_ea05_c84a };
+const ACTIVATE_RAYS: crate::ambient::Name = crate::ambient::Name { len: 28, fnv: 0x4a10_5f92_c2a3_8ecc };
 
 /// Shader hashes whose pipelines are left out in every build
 /// (`VICTORY_LEAVE_OUT=<16 hex digits>[,..]`; `VICTORY_SKIP_PIPELINES` does
 /// the same in diagnostics builds only). The decal heap's
-/// `CS_DefragHeap_ComputeRelocations` (02384a60fda6f2d0), translatable for
+/// the decal heap's defragmentation (02384a60fda6f2d0), translatable for
 /// 32-lane hosts through host waves that meet by spinning, took 11.85 ms of
 /// the card a frame in the first gameplay area (timing run, 2026-11-26).
 fn leave_out() -> &'static [String] {
@@ -85,11 +88,11 @@ fn left_out(shaders: &[Arc<Shader>]) -> Option<&'static str> {
         if builder {
             return false;
         }
-        // Without BVH, ~1,000 CS_RaytracingResolve shaders shade no hits while
+        // Without BVH, ~1,000 hit-resolve shaders shade no hits while
         // clogging the cold compiler queue; skip unless VICTORY_RT_RESOLVE=1.
         std::env::var_os("VICTORY_RT_RESOLVE").is_none_or(|v| v == "0")
     });
-    if skip_rt && named(shaders, b"CS_RaytracingResolve") {
+    if skip_rt && named(shaders, RT_RESOLVE) {
         return Some("shades ray-tracing hits without BVH, left out");
     }
     // The screen probes' ray activation runs without the structure builder
@@ -101,7 +104,7 @@ fn left_out(shaders: &[Arc<Shader>]) -> Option<&'static str> {
     static SKIP_ACTIVATE_RAYS: OnceLock<bool> = OnceLock::new();
     let skip_activate =
         *SKIP_ACTIVATE_RAYS.get_or_init(|| std::env::var_os("VICTORY_ACTIVATE_RAYS").is_some_and(|v| v == "0"));
-    if skip_activate && named(shaders, b"CS_ScreenProbes_ActivateRays") {
+    if skip_activate && named(shaders, ACTIVATE_RAYS) {
         return Some("ray activation shader without BVH, left out");
     }
     None

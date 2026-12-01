@@ -339,9 +339,9 @@ pub fn rdna_float() -> u32 {
 /// turn with the CPU's writes as recorded, `--no-merge`; the replay is 2 GB
 /// over the card's budget, as the game runs near it). In two of four replays
 /// the title's pipelines took 50.7 -> 40.3 and 44.4 -> 36.5 ms with all four
-/// bits: `CS_GatherRaymarchedLocalLightsClassified30` (`1ac5f63486c4698b`)
+/// bits: the volumetric light gather (`1ac5f63486c4698b`)
 /// 5.0 -> 1.2 and 3.3 -> 0.9 ms (MAX_MIN and MED3 alone: 4.6 -> 0.8), the
-/// tiled lighting `TL_PS_NoDir` (`48e74d16cbfa45e3`) 4.1 -> 0.2 and 2.6 ->
+/// tiled lighting (`48e74d16cbfa45e3`) 4.1 -> 0.2 and 2.6 ->
 /// 0.2 ms (LEGACY with ZERO_SIGN, its own code alone); in the other two the
 /// old forms ran fast too (30.8 -> 31.5 and 32.1 -> 30.7 ms, no pipeline off
 /// by more than its noise): the cost of the old forms depends on where the
@@ -689,27 +689,24 @@ pub fn emit(
         // The four transmission volumetrics kernels in the supported build also
         // have LDS reads and writes in a single lane-branch region. Keep
         // this digest-scoped: independent half-waves can't exchange there.
-        // The triangle clip's heap defragmentation (`vfx_triangleClip:CS_DefragHeap_
-        // ComputeRelocations`, groups of 128) holds two console waves, which walk the heap
+        // The triangle clip's heap defragmentation (groups of 128) holds two console waves, which walk the heap
         // each its own way: their host waves meet per console wave ([`widen`]). (Its
-        // `CS_CollectTriangles_Meshlets`, groups of 1024, does not fit that way: its own LDS
+        // the triangle clip's collection program, groups of 1024, does not fit that way: its own LDS
         // is the host group's whole 32 KiB.)
         let scene_kernel = matches!(native.io, crate::native::StageIo::Cs(cs) if cs.threads.iter().product::<u32>() == 64)
             && matches!(
                 c.digest,
                 [0x58, 0x1d, 0xab, 0x2c, 0xd8, 0xbc, 0xf2, 0x2e, 0x5c, 0x96, 0x4b, 0x98, 0xe9, 0x03, 0x48, 0xd1]
                     | [0x24, 0x31, 0xbb, 0xe7, 0xdc, 0x15, 0x4a, 0xd7, 0x59, 0xd2, 0x0b, 0xc9, 0x54, 0x82, 0x9c, 0x1c]
-                    // Tiled (5dc3b25986622949), Tiled_LocalLights (6f225b641c5b0708).
+                    // 5dc3b25986622949, 6f225b641c5b0708 (the water's tiled light).
                     | [0x24, 0x12, 0x6c, 0x14, 0xdc, 0x76, 0x19, 0xb0, 0x82, 0xef, 0x57, 0x12, 0x96, 0x03, 0x88, 0x90]
                     | [0x70, 0x99, 0xa5, 0x7f, 0xde, 0xd1, 0x42, 0x61, 0x3b, 0x44, 0xf4, 0x10, 0x46, 0x3d, 0x6b, 0xe6]
-                    // Submerged (926c46bab3b86bd6), VolumePortalsOnly (a10179ab7eda0dc3),
-                    // as named in the title's shader archive. The latter digest is from
+                    // 926c46bab3b86bd6, a10179ab7eda0dc3 (two more of them). The latter digest is from
                     // trustno1-coder/VIctory-NVIDIA#101.
                     | [0xf1, 0xf1, 0x61, 0xe4, 0x7e, 0xef, 0xa3, 0x64, 0x69, 0x18, 0x39, 0xfd, 0x72, 0x06, 0xcc, 0xf6]
                     | [0x4f, 0xa5, 0x83, 0x20, 0xd7, 0x61, 0xbf, 0x55, 0x81, 0x20, 0xf9, 0x2c, 0x19, 0xd3, 0x84, 0xaa]
-                    // The GPU particle emitters from models (`GpuParticleEmit:CS_Emit_Dynamic_Model_Skinned`
-                    // ae0deeafe219c15c, `_AttachMesh_Skinned` 5e3dd99e0f067aee, `_EdgeHashGrid`
-                    // 57f1b81de55c2842, `_AttachMesh` 407eca669212d400; groups of 64): refused
+                    // The GPU particle emitters from models (ae0deeafe219c15c, 5e3dd99e0f067aee,
+                    // 57f1b81de55c2842, 407eca669212d400; groups of 64): refused
                     // otherwise ("no wave32 lowering"), their dispatches dropped every frame; widened
                     // they translate (5, 4, 6 and 2 branches taken wave-wide). VIctory-NVIDIA widens
                     // the first three by default as well.
@@ -996,7 +993,7 @@ fn loops_wave(native: &NativeProgram) -> bool {
 /// and takes the code behind a loop as code the whole wave runs together. On NVIDIA the lanes
 /// that left a loop early run on as a wave of their own, so a ballot, a first-lane read or an
 /// exchange between the halves of a console wave behind the loop saw a part of the wave.
-/// Seen in `water_shading:CS_TransmissionVolumetrics_GenerateTiles` (the supported build, capture
+/// Seen in the water's tile-list program (the supported build, capture
 /// water2): the tiles with local lights never counted themselves in (the lanes without one
 /// arrived later and wrote "no lane" over their ballot), their list stayed empty and those
 /// tiles of the water kept no light: dark rectangles beside lit objects.

@@ -1665,8 +1665,8 @@ pub(crate) fn title_fills(this: This) -> bool {
 /// both the view they write and the view they read from the view heap by an
 /// index they read from a buffer, and then no list names it. The terrain's
 /// virtual texture does: its page table (256x256 R16_UINT, six levels) is
-/// written by `terrain_indirection_texture:CS_UpdateIndirection` and read
-/// by the tessellated terrain's `PS_TexturedDeferred` that way. Its slot
+/// written by the terrain's page-table update and read
+/// by the tessellated terrain's pixel program that way. Its slot
 /// waited for a whole run and read as nothing, so every lookup gave page 0:
 /// one tile of the atlas repeated over the ground next to water, and
 /// changed as the title drew that page again.

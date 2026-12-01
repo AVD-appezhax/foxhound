@@ -2352,8 +2352,8 @@ fn typed_d16_table_uav_roundtrip_uint_sint_and_float() {
 }
 
 /// Non-`d16` typed loads (`buffer_load_format_x`) are used by
-/// `CS_BlendshapeTranslationsHSSGraphOutputExtract` (reading `HSSGraphOut`
-/// `R16_UINT`) and `CS_PedStandardSkinning_*` (reading bone indices). Verify
+/// a blend-shape program (reading an `R16_UINT` graph output) and a skinning
+/// program (reading bone indices). Verify
 /// exact integer bits for `R16_UINT`, `R16_SINT`, and `R32_UINT`.
 #[test]
 fn typed_non_d16_table_load_preserves_integer_bits() {

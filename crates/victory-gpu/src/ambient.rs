@@ -2,7 +2,7 @@
 //!
 //! With the ray-tracing structure builder off (`crate::pipeline::builder_runs`)
 //! the title's rays find nothing. Its program that resolves the diffuse light
-//! of its screen probes (`CS_ScreenProbes_TemporalResolve_*`) then leaves the
+//! of its screen probes (its temporal resolve) then leaves the
 //! sky's light outdoors, nothing indoors (walls are black where no lamp or
 //! sun reaches) and, in blocks of the picture's tiles, what the probes'
 //! memory held. Right after that program the light is raised to an estimate
@@ -14,7 +14,7 @@
 //! scene's depth. The estimate here is worked out from the frame instead, so
 //! it follows the hour, the room and its lamps by itself: the light the
 //! visible surfaces send out (the title keeps it for its own screen traces:
-//! `CS_CacheScreenSpaceRadiance`, the frame before) is averaged in 64x36
+//! its radiance cache, the frame before) is averaged in 64x36
 //! cells, and every point gets the mean of the cells weighted by the share of
 //! its surroundings they cover, as a directional value (first-order harmonics
 //! at 160x90 points, taken between them by depth).
@@ -39,7 +39,7 @@
 //! Reflections are traced too, at half the picture's size: rays the
 //! title's screen-space march resolves (`CS_ResolveScreenSpace`) take the
 //! light seen on screen; the others go to the structures, find nothing, and
-//! `CS_RayMiss` gives each the sky's light from the sky's cube maps (in a
+//! The miss program gives each the sky's light from the sky's cube maps (in a
 //! cutscene frame, capture haze2: 10 to 30 against 0.01 to 0.1 for the room
 //! the eyes and floors are in, and blue). `VICTORY_AMBIENT_SPECULAR` puts in,
 //! right after that program, the same estimate taken along the reflected
@@ -65,32 +65,87 @@ pub(crate) enum Role {
     /// Adds the lamps' light to what the air scatters (the last program
     /// that writes that volume before it is summed up along the view).
     Air,
-    /// Gives the reflection rays that found nothing the sky's light
-    /// (`CS_RayMiss`, not `CS_RayMiss_Volumetrics` nor the screen probes').
+    /// Gives the reflection rays that found nothing the sky's light (not the
+    /// volumetric nor the screen probes' miss programs).
     Miss,
 }
 
+/// A program's name in the title's shader container, kept as its length and
+/// FNV-1a hash only: no names of the title are in this repository. Every name
+/// looked for starts with the compute prefix `CS_`.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Name {
+    pub len: usize,
+    pub fnv: u64,
+}
+
+/// FNV-1a, 64 bits.
+pub(crate) const fn fnv1a(bytes: &[u8]) -> u64 {
+    let mut h = 0xcbf2_9ce4_8422_2325_u64;
+    let mut i = 0;
+    while i < bytes.len() {
+        h = (h ^ bytes[i] as u64).wrapping_mul(0x0100_0000_01b3);
+        i += 1;
+    }
+    h
+}
+
+/// The places in `container` where `name` starts.
+pub(crate) fn starts(container: &[u8], name: Name) -> impl Iterator<Item = usize> + '_ {
+    container
+        .windows(3)
+        .enumerate()
+        .filter(|(_, w)| *w == b"CS_")
+        .map(|(at, _)| at)
+        .filter(move |&at| container.get(at..at + name.len).is_some_and(|w| fnv1a(w) == name.fnv))
+}
+
+/// Whether `container` holds `name` anywhere.
+pub(crate) fn holds(container: &[u8], name: Name) -> bool {
+    starts(container, name).next().is_some()
+}
+
+/// The names the stand-in follows.
+struct Names {
+    resolve: Name,
+    radiance: Name,
+    air: Name,
+    /// Followed by the eight hex digits of a variant's hash and `_`.
+    miss: Name,
+}
+
+const TITLE: Names = Names {
+    resolve: Name { len: 31, fnv: 0x29db_9b1e_7101_035a },
+    radiance: Name { len: 27, fnv: 0xbf86_bed2_7f1e_1975 },
+    air: Name { len: 41, fnv: 0x5e42_4180_d956_b43c },
+    miss: Name { len: 11, fnv: 0x7471_fc99_f17a_0d35 },
+};
+
 /// The program's part in this, by its name in the container.
 pub(crate) fn role(container: &[u8]) -> Option<Role> {
-    let has = |name: &[u8]| container.windows(name.len()).any(|w| w == name);
-    if has(b"CS_ScreenProbes_TemporalResolve") {
+    role_in(container, &TITLE)
+}
+
+fn role_in(container: &[u8], names: &Names) -> Option<Role> {
+    if holds(container, names.resolve) {
         Some(Role::Resolve)
-    } else if has(b"CS_CacheScreenSpaceRadiance") {
+    } else if holds(container, names.radiance) {
         Some(Role::Radiance)
-    } else if has(b"CS_AccumulateLocalLightInscatteringVolume") {
+    } else if holds(container, names.air) {
         Some(Role::Air)
-    } else if is_miss(container) {
+    } else if is_miss(container, names.miss) {
         Some(Role::Miss)
     } else {
         None
     }
 }
 
-/// `CS_RayMiss_` and the eight hex digits of a variant's hash.
-fn is_miss(container: &[u8]) -> bool {
-    const NAME: &[u8] = b"CS_RayMiss_";
-    container.windows(NAME.len() + 9).any(|w| {
-        w.starts_with(NAME) && w[NAME.len()..NAME.len() + 8].iter().all(u8::is_ascii_hexdigit) && w[NAME.len() + 8] == b'_'
+/// The miss program's name, then the eight hex digits of a variant's hash and `_`.
+fn is_miss(container: &[u8], name: Name) -> bool {
+    starts(container, name).any(|at| {
+        container
+            .get(at + name.len..at + name.len + 9)
+            .is_some_and(|w| w[..8].iter().all(u8::is_ascii_hexdigit) && w[8] == b'_')
     })
 }
 
@@ -665,8 +720,8 @@ pub(crate) fn note_miss(note: MissNote) {
     let Specular { share, sky } = specular().unwrap_or(Specular { share: 0.0, sky: 0.0 });
     tracing::info!(
         "a stand-in for reflections (VICTORY_AMBIENT_SPECULAR={share},{sky}) in the last {:.0} s: \
-         {} frames, {} dispatches of CS_RayMiss followed (surfaces: {}), each by an estimate along \
-         the reflected direction put in right after it (before CS_ResolveScreenSpace); {} of water or the alpha layer \
+         {} frames, {} dispatches of the miss program followed (surfaces: {}), each by an estimate along \
+         the reflected direction put in right after it (before the screen-space resolve); {} of water or the alpha layer \
          and {} before a frame's light was kept left as the title had them",
         now.duration_since(since).as_secs_f32(),
         s.frames.swap(0, Relaxed),
@@ -797,13 +852,28 @@ mod tests {
 
     #[test]
     fn roles_by_name() {
-        assert_eq!(role(b"..CS_ScreenProbes_TemporalResolve_a911b49c_Wrapped.."), Some(Role::Resolve));
-        assert_eq!(role(b"..CS_CacheScreenSpaceRadiance_eed2fc35.."), Some(Role::Radiance));
-        assert_eq!(role(b"CS_AccumulateLocalLightInscatteringVolume_7e2f5eef"), Some(Role::Air));
-        assert_eq!(role(b"CS_TemporalResolve"), None);
-        assert_eq!(role(b"..CS_RayMiss_de6b91a6_Wrapped.."), Some(Role::Miss));
-        assert_eq!(role(b"..CS_RayMiss_Volumetrics_3c5d8c00_Wrapped.."), None);
-        assert_eq!(role(b"..CS_ScreenProbe_RayMiss_80a88544_Wrapped.."), None);
+        let name = |n: &[u8]| Name { len: n.len(), fnv: fnv1a(n) };
+        let names = Names {
+            resolve: name(b"CS_Test_Resolve"),
+            radiance: name(b"CS_Test_Radiance"),
+            air: name(b"CS_Test_Air"),
+            miss: name(b"CS_TestMiss_"),
+        };
+        let role = |c: &[u8]| role_in(c, &names);
+        assert_eq!(role(b"..CS_Test_Resolve_a911b49c_Wrapped.."), Some(Role::Resolve));
+        assert_eq!(role(b"..CS_Test_Radiance_eed2fc35.."), Some(Role::Radiance));
+        assert_eq!(role(b"CS_Test_Air_7e2f5eef"), Some(Role::Air));
+        assert_eq!(role(b"CS_Resolve"), None);
+        assert_eq!(role(b"..CS_TestMiss_de6b91a6_Wrapped.."), Some(Role::Miss));
+        assert_eq!(role(b"..CS_TestMiss_Volumetrics_3c5d8c00_Wrapped.."), None);
+        assert_eq!(role(b"..CS_Other_TestMiss_80a88544_Wrapped.."), None);
+        assert_eq!(role(b"..CS_TestMiss_de6b91a"), None);
+    }
+
+    #[test]
+    fn fnv1a_is_the_64_bit_one() {
+        assert_eq!(fnv1a(b""), 0xcbf2_9ce4_8422_2325);
+        assert_eq!(fnv1a(b"CS_Test_Air"), 0xf200_1d5a_9a36_765f);
     }
 
     /// The keep and raise as they act on the light, frame after frame, for
