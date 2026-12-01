@@ -411,6 +411,13 @@ fn refuse(reason: &'static str, shaders: &[Arc<Shader>]) -> Option<HostPipeline>
     None
 }
 
+
+thread_local! {
+    /// Whether this thread's last [`HostPipeline::new`] was refused by the
+    /// driver for want of memory (`crate::pipeline::make` asks again).
+    pub(crate) static OUT_OF_MEMORY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 impl HostPipeline {
     /// A host pipeline for vertex and pixel shaders with the graphics
     /// state `g`, or for one compute shader.
@@ -630,6 +637,7 @@ impl HostPipeline {
             let pso = match made {
                 Ok(pso) => pso,
                 Err(e) => {
+                    OUT_OF_MEMORY.set(e.code() == windows::Win32::Foundation::E_OUTOFMEMORY);
                     tracing::warn!(error = %e, ?shaders, "host pipeline refused");
                     host.log_messages();
                     return None;
@@ -789,6 +797,7 @@ impl HostPipeline {
         let pso = match made {
             Ok(pso) => pso,
             Err(e) => {
+                OUT_OF_MEMORY.set(e.code() == windows::Win32::Foundation::E_OUTOFMEMORY);
                 tracing::warn!(error = %e, ?shaders, "host pipeline refused");
                 host.log_messages();
                 return None;

@@ -42,6 +42,10 @@ pub(crate) struct Pending {
     /// Taken by a worker from [`Queue::slow`].
     was_slow: AtomicBool,
     made: OnceLock<Option<HostPipeline>>,
+    /// Refusals for want of memory so far, and the moment
+    /// (`crate::host::coarse_ms`) before which it is not asked of the
+    /// driver again ([`Pending::make`]).
+    out_of_memory: [AtomicU64; 2],
     /// What identifies it across runs (shader containers and state), and
     /// whether a draw or dispatch has requested it yet.
     key: String,
@@ -155,6 +159,7 @@ impl Pending {
             queue_state: AtomicU8::new(NOT_QUEUED),
             was_slow: AtomicBool::new(false),
             made: OnceLock::new(),
+            out_of_memory: [AtomicU64::new(0), AtomicU64::new(0)],
             key: key.finalize().to_hex()[..32].to_owned(),
             used: AtomicBool::new(false),
         }
@@ -164,13 +169,28 @@ impl Pending {
         &self.key
     }
 
+    /// Makes the host pipeline unless it is made. A refusal for want of
+    /// memory is not kept, up to [`OUT_OF_MEMORY_TRIES`] times: the driver
+    /// refused a compute pipeline with E_OUTOFMEMORY while the world
+    /// loaded, and its dispatches were dropped for the rest of the session.
+    /// It is asked again 3 s after, at its next use.
     fn make(&self) {
-        self.made.get_or_init(|| {
+        if self.made.get().is_none() {
             let began = Instant::now();
+            super::host::OUT_OF_MEMORY.set(false);
             let made = HostPipeline::new(&self.shaders, self.graphics.as_deref());
             super::library::note_time(&self.key, began.elapsed().as_millis() as u64);
-            made
-        });
+            if made.is_none()
+                && super::host::OUT_OF_MEMORY.get()
+                && self.out_of_memory[0].fetch_add(1, Ordering::Relaxed) + 1 < OUT_OF_MEMORY_TRIES
+            {
+                self.out_of_memory[1].store(crate::host::coarse_ms() + 3_000, Ordering::Relaxed);
+                self.queue_state.store(NOT_QUEUED, Ordering::Relaxed);
+                tracing::info!(key = %self.key, "host pipeline refused for want of memory: asked again in 3 s");
+            } else {
+                let _ = self.made.set(made);
+            }
+        }
         let (lock, done) = &DONE;
         let _held = lock.lock().unwrap_or_else(|e| e.into_inner());
         done.notify_all();
@@ -259,6 +279,10 @@ pub(crate) fn waiting() -> u64 {
     WAITING.load(Ordering::Relaxed)
 }
 
+/// How many times a pipeline the driver refuses for want of memory is asked
+/// for ([`Pending::make`]).
+const OUT_OF_MEMORY_TRIES: u64 = 5;
+
 /// The host pipeline if it is made (or is made within the frame's budget);
 /// queues it on first use.
 pub(crate) fn ready(p: &Arc<Pending>) -> Option<&HostPipeline> {
@@ -272,6 +296,9 @@ pub(crate) fn ready(p: &Arc<Pending>) -> Option<&HostPipeline> {
         super::library::note_used(&p.key);
     }
     if p.made.get().is_none() {
+        if crate::host::coarse_ms() < p.out_of_memory[1].load(Ordering::Relaxed) {
+            return None;
+        }
         start(p, REQUESTED);
         wait(p, crate::frame::current());
     }
